@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1F3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Checklist da equipe</title>
+<style>
+:root{--navy:#1F3864;--blue:#2F5597;--bg:#f3f5f9;--line:#e1e6f0;--mut:#657089;--ok:#1b7f5c;--warn:#b7791f;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#16213a;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:84px}
+main{max-width:560px;margin:0 auto;padding:0 14px 14px}
+.hero{background:var(--navy);color:#fff;margin:0 -14px 14px;padding:calc(env(safe-area-inset-top) + 16px) 18px 20px}
+.hero select{width:auto;background:#ffffff26;color:#fff;border:0;font-weight:700;padding:7px 10px;margin:0}
+.hero select option{color:#000}
+.hero p{margin:0;font-size:13px;opacity:.85}
+.hero .neg{color:#ffb4ab}
+.big{font-size:40px;font-weight:700;letter-spacing:-1px;margin:12px 0 2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+.tx{margin-left:auto;text-align:right;font-size:12px;line-height:1.35}.tx > span,.tx small{display:block;white-space:nowrap}.tx small{opacity:.8;font-size:11px}.tx b{font-size:15px}
+.hero .pos{color:#8ee6bd}
+@media (max-width:380px){.tx .lg{display:none}.tx .pp{display:inline-block}.tx .pp::first-letter{text-transform:uppercase}}   /* telas estreitas: "Poupança" no lugar de "Taxa de poupança" */
+.hrow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 14px;margin-top:16px}
+.hl{flex:1 1 170px}.hl .two{gap:8px}.hl b{font-size:15px}.hl .ini{margin-top:10px}
+.hr{flex:0 1 auto;margin-left:auto;text-align:right}.hr .big{font-size:clamp(22px,6.6vw,32px);margin:2px 0 0}
+.sheet{background:#fff;border-radius:14px;padding:4px 14px 12px;margin-bottom:12px}
+.sheet h2{font-size:15px;margin:12px 0 4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-of-type{border-bottom:0}
+.row small{display:block;color:var(--mut);font-size:12px}
+.row b{white-space:nowrap}
+.neg{color:var(--bad)}.pos{color:var(--ok)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%}
+label{display:block;font-size:12px;color:var(--mut);margin-top:10px}
+input,select,button{font:inherit;width:100%;padding:11px 12px;border:1px solid #cdd5e6;border-radius:8px;background:#fff;margin-top:3px}
+button{background:var(--blue);color:#fff;border:0;font-weight:700;margin-top:14px}
+button.sec{background:#e6ebf6;color:var(--navy)}
+button.x{width:auto;margin:0;padding:6px 11px;background:none;color:var(--bad);border:1px solid #ecc5c1;font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chart{display:flex;gap:4px;height:84px;margin:10px 0 2px}
+.chart div{flex:1;display:flex;align-items:flex-end;gap:1px}
+.chart i{flex:1;border-radius:2px 2px 0 0;min-height:1px}
+.lbl{display:flex;gap:4px;font-size:9px;color:var(--mut)}.lbl span{flex:1;text-align:center}
+.chart div{cursor:pointer}.chart div.sel{background:#e6ebf6;border-radius:3px}.chart div.fut i{opacity:.45}
+.lbl span.sel{font-weight:700;color:var(--navy)}.lbl.vals{margin-top:2px;color:var(--bad)}
+.seg{display:flex;gap:6px;margin:0 0 12px}.seg button{flex:1;margin:0;background:#e6ebf6;color:var(--navy)}.seg button.on{background:var(--navy);color:#fff}
+.leg{font-size:12px;color:var(--mut);margin-top:6px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;margin:0;border-radius:0;background:none;color:var(--mut);font-size:12px;padding:13px 2px;border:0;font-weight:400}
+nav button.on{color:var(--navy);font-weight:700;box-shadow:inset 0 3px var(--navy)}
+.empty{color:var(--mut);padding:14px 0;text-align:center}
+
+/* ===== Visual depois do login: cores do ícone (azul-marinho, branco e azul-claro) ===== */
+body.app{--acc:#7fb2ff;--acc-bg:#e3eeff;--fundo:#1F3864;--fundo2:#16294a;background:var(--fundo)}
+html:has(body.app){background:#1F3864}
+body.app .hero{border-bottom:3px solid var(--acc);border-radius:0 0 18px 18px}
+body.app main > .sheet:first-child, body.app main > .msg:first-child{margin-top:calc(env(safe-area-inset-top) + 16px)}
+body.app .sheet{box-shadow:0 2px 0 #0e1d38}
+body.app .sheet h2{color:var(--fundo)}
+body.app button{background:var(--fundo);color:#fff}
+body.app button.sec{background:var(--acc-bg);color:var(--fundo)}
+body.app button.x{background:none;color:var(--bad)}
+body.app input:focus, body.app select:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+body.app .seg button{background:#ffffff1f;color:#fff}
+body.app .seg button.on{background:var(--acc);color:var(--fundo)}
+body.app nav{background:var(--fundo2);border-top:0}
+body.app nav button{background:none;color:#ffffffa6}
+body.app nav button.on{color:var(--acc);box-shadow:inset 0 3px var(--acc)}
+body.app .chart div.sel{background:var(--acc-bg)}
+body.app .hero{padding:calc(env(safe-area-inset-top) + 22px) 18px 26px}
+body.app .hl b{font-size:clamp(15px,4.1vw,16px)}
+body.app .hl p{font-size:13.5px}
+body.app .hl .ini{margin-top:12px}
+body.app .hr .big{font-size:clamp(22px,6.7vw,30px)}
+.pstrip{margin-top:20px;padding-top:16px;border-top:1px solid #ffffff2e}
+.prow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;font-size:13px;margin-bottom:9px}.prow b{font-size:15px}.prow span{white-space:nowrap}
+.prow .ok{color:#8ee6bd;font-weight:700}
+.pbar{height:10px;background:#ffffff2b;border-radius:5px;overflow:hidden}.pbar i{display:block;height:100%;background:#7fb2ff;border-radius:5px}.pbar i.ok{background:#8ee6bd}
+.pstrip small{display:block;margin-top:9px;font-size:12px;opacity:.85}
+.fil{margin:10px 0 2px}.chart{margin-top:16px}.fil label{margin-top:0}
+.msg{background:#e3eeff;color:#1F3864;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:14px}
+details.sheet summary{padding:14px 0 10px;font-weight:700;font-size:15px;cursor:pointer;color:#1F3864}
+label.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}label.chk input{width:auto;margin:0}
+body.app .lbl span.sel{color:var(--fundo)}
+
+/* cabeçalho do Painel em cartões */
+.hero .top{align-items:center}
+.pill{margin-left:auto;font-size:12.5px;padding:7px 12px;border:1px solid #ffffff38;border-radius:20px;background:#ffffff14;white-space:nowrap}.pill b{font-size:13px}
+.cards{display:grid;grid-template-columns:1fr 1.08fr;gap:10px;margin-top:14px}
+.cards .col{display:grid;gap:10px}
+.cd{background:#ffffff14;border:1px solid #ffffff2e;border-radius:14px;padding:12px 14px;min-width:0}
+.cd p{margin:0;font-size:13px;opacity:.9;display:flex;align-items:center;gap:6px}
+.cd > b{display:block;margin-top:4px;font-size:clamp(15px,4.3vw,18px);white-space:nowrap}
+.cd.sal{background:#ffffff1f;display:flex;flex-direction:column;justify-content:center}
+.cd.sal .big{font-size:clamp(20px,6.4vw,30px);font-weight:700;margin:6px 0 0;white-space:nowrap}
+.cd.pstrip{margin-top:10px;padding:14px 16px;border-top:1px solid #ffffff2e}
+.prow .txv{color:#7fd0ff;font-size:15px}.prow .txv.pos{color:#8ee6bd}
+@media (max-width:380px){.prow .lg{display:none}.prow .pp{display:inline-block}.prow .pp::first-letter{text-transform:uppercase}.hero .top select{font-size:14px;padding:7px 8px;max-width:58%}.pill{font-size:11.5px;padding:6px 9px}.pill b{font-size:12px}}
+.ic{flex:none}
+.alerta{background:#fff4e0;color:#7a4b00;border-radius:12px;padding:11px 14px;margin:0 0 12px;font-size:13.5px;cursor:pointer}.alerta b{display:block;margin-bottom:3px}.alerta.info{background:#e3eeff;color:#1F3864}.alerta.red{background:#fde7e4;color:#8f1f17}
+.tag{font-style:normal;font-size:11px;font-weight:600;background:#e3eeff;color:#1F3864;border-radius:8px;padding:1px 7px;margin-left:4px;vertical-align:middle}
+.sheet.edit{box-shadow:0 0 0 2px var(--acc)}
+button.x.ed,body.app button.x.ed{color:#1F3864;border-color:#c5d3ee}
+.acts{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.bt{display:flex;gap:6px}
+button,.cd.lk{transition:transform .08s ease,filter .08s ease,background-color .2s ease}
+button:active,.cd.lk:active{transform:scale(.96);filter:brightness(.85)}
+button:disabled{cursor:default;filter:none;transform:none}
+button.busy{opacity:.75;animation:pisca 1s ease-in-out infinite}
+@keyframes pisca{50%{opacity:.45}}
+button.okb,body.app button.okb{background:#1b7f5c;color:#fff}
+button.errb,body.app button.errb{background:#b3261e;color:#fff}
+.cd.lk{cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.cd.pstrip.lk{padding-right:22px}.cd.pstrip.lk::after{top:50%;right:7px;transform:translateY(-50%)}
+.cd.lk::after{content:"\203A";position:absolute;right:12px;top:8px;font-size:22px;line-height:1;opacity:.7}
+details.sheet summary .tot{float:right;font-weight:700}
+.fl{margin-top:4px}.fl>div{min-width:0}
+.tabs{display:flex;gap:6px;margin:12px 0}.tabs button{flex:1;margin:0;padding:10px 4px;font-size:13px;background:#e6ebf6;color:#1F3864;font-weight:600}.tabs button.on{background:#1F3864;color:#fff}
+body.app .tabs button{background:#e6ebf6;color:#1F3864}body.app .tabs button.on{background:#1F3864;color:#fff}
+.sheet h2 .tot{float:right;font-weight:700}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.pc{min-width:0}.pc h3{margin:6px 0 4px;font-size:15px;color:#1F3864}.pc.off h3{opacity:.55}
+.pc label{font-size:11.5px;margin-top:8px}.pc input{padding:8px;font-size:14px}
+.pc button.sm{margin:0;padding:6px 8px;font-size:12.5px}
+.pc .liq{display:flex;justify-content:space-between;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px}.pc .liq b{font-size:13px}
+.mm{display:grid;grid-template-columns:.9fr 1fr 1fr 1.1fr;gap:4px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}.mm span:not(:first-child),.mm b{text-align:right}
+.mm.cab{cursor:default;font-weight:700;color:#1F3864;font-size:12px}.mm.sel{background:#e3eeff;border-radius:6px;font-weight:700}
+button.perigo,body.app button.perigo{background:#fdecea;color:#b3261e;font-weight:700}
+#rel{display:none}
+@media print{html,body,body.app{background:#fff!important}body>*:not(#rel){display:none!important}#rel{display:block;color:#000;font:12px Arial,sans-serif}#rel h1{font-size:20px;margin:0}#rel h2{font-size:14px;margin:18px 0 4px}#rel table{width:100%;border-collapse:collapse}#rel th,#rel td{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left;vertical-align:top}#rel .n{text-align:right;white-space:nowrap}#rel small{color:#555}}
+/* ===== Só deste app: checklist, equipe e calendário ===== */
+textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid #cdd5e6;border-radius:8px;background:#fff;margin-top:3px;resize:vertical;min-height:64px}
+body.app textarea:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+.dnav{display:flex;align-items:center;gap:8px}
+body.app .dnav button{width:46px;flex:none;margin:0;background:#ffffff1f;font-size:20px;padding:7px 0}
+.dnav input{margin:0;border:0;background:#ffffff26;color:#fff;font-weight:700;text-align:center;color-scheme:dark;min-width:0}
+.dsem{text-align:center;margin-top:10px!important;font-size:14px!important}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+body.app .chips button{margin:0;padding:9px 6px;font-size:13.5px;background:#ffffff14;border:1px solid #ffffff2e;border-radius:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips small{display:block;font-weight:400;font-size:11.5px;opacity:.85}
+body.app .chips button.on{background:var(--acc);color:var(--fundo);border-color:var(--acc)}
+.grp{font-size:12px;font-weight:700;color:var(--mut);margin:16px 0 2px}
+body.app button.it{display:flex;align-items:center;gap:12px;text-align:left;margin:0;padding:12px 2px;background:none;color:#16213a;font-weight:400;border-bottom:1px solid var(--line);border-radius:0}
+.it .cx{flex:none;width:26px;height:26px;border:2px solid #b9c4da;border-radius:7px;display:grid;place-items:center;color:transparent;font-weight:700;font-size:16px;line-height:1}
+.it.ok .cx{background:var(--ok);border-color:var(--ok);color:#fff}
+.it span.t{flex:1;min-width:0}.it span.t small{display:block;color:var(--mut);font-size:12px}
+.it b{white-space:nowrap;color:var(--mut);font-weight:600;font-size:13.5px}.it.ok b{color:var(--ok)}
+.it:disabled{opacity:1}
+.totd{position:sticky;bottom:calc(58px + env(safe-area-inset-bottom));background:#fff;display:flex;justify-content:space-between;align-items:center;margin:0 -14px;padding:11px 14px;border-top:1px solid var(--line);font-size:14px}.totd b{font-size:19px}
+.rk{cursor:pointer;display:block}.rk .l1{display:flex;justify-content:space-between;gap:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;text-align:center;font-size:12px}
+.cal span{color:var(--mut);font-size:11px}
+body.app .cal button{margin:0;padding:6px 0;border-radius:7px;font-size:13px;font-weight:600;background:#eef1f7;color:var(--mut);line-height:1.25;min-width:0}
+.cal button small{display:block;font-weight:400;font-size:10px}
+body.app .cal .c1{background:#d5efe3;color:#0f5a3f}body.app .cal .c2{background:#fff0d2;color:#7a4b00}body.app .cal .c3{background:#fde0dc;color:#8f1f17}body.app .cal .c4{background:var(--acc-bg);color:var(--fundo)}body.app .cal .dom{background:none;opacity:.6}
+body.app .volta{background:#ffffff1f;margin:0;width:auto;padding:7px 12px}
+#rel .ass{margin-top:56px;border-top:1px solid #000;width:280px;padding-top:4px}
+</style>
+</head>
+<body>
+<main id="v"></main>
+<div id="rel"></div>
+<nav>
+  <button data-t="painel">Painel</button><button data-t="check">Checklist</button><button data-t="rel">Relatório</button><button data-t="config">Ajustes</button>
+</nav>
+<script src="config.js"></script>
+<script>
+// ===== 1. DADOS =====
+// Tudo fica guardado no próprio aparelho (localStorage), na chave "chk", e na nuvem quando você entra na conta.
+// S.modelos: checklists. Cada um tem versões (vers): mudar um item ou valor vale do mês atual em diante, os meses anteriores não mudam.
+// S.equipe:  funcionários.   S.dias: um registro por dia e funcionário, na chave "2027-01-04|f1".
+const MES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const NOMES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const SEM = ["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+// Situações do dia. Só "Trabalhou" conta; as outras saem do cálculo (não somam valor nem diminuem o aproveitamento).
+const SIT = {t:"Trabalhou", folga:"Folga", falta:"Falta", feriado:"Feriado", ferias:"Férias", atestado:"Atestado"};
+const it = (id, g, n, p, auto) => auto ? {id, g, n, p, auto:true} : {id, g, n, p};
+const padrao = () => ({
+  cfgT: 0, equipe: [], dias: {},
+  modelos: [
+    {id:"rep", n:"Reposição", vers:[{desde:"2000-01", itens:[
+      it("r1","Abastecimento","Gôndola cheia e frenteada",.75), it("r2","Abastecimento","Ponto extra e ponta de gôndola",.5),
+      it("r3","Abastecimento","Cross merchandising e correlatos",.5), it("r4","Abastecimento","Validade: nenhum produto vencido no setor",.75),
+      it("r5","Precificação","Etiquetas, placas e cartazeamento",.75), it("r6","Precificação","Etiqueta c/ cód. do produto, promo CB",.5),
+      it("r7","Estoque","Organização do estoque",.25), it("r8","Estoque","Mercadoria na loja antes de 24 horas",.5),
+      it("r9","Limpeza","Setor (corredor) limpo",.25), it("r10","Limpeza","Gôndola limpa, em cima e embaixo",.25),
+      it("r11","Total","Tudo OK",.5,true)]}]},
+    {id:"hor", n:"Hortifruti e processados", vers:[{desde:"2000-01", itens:[
+      it("h1","Seleção e qualidade","Zero podres na banca",1), it("h2","Seleção e qualidade","Controle de umidade e viço",.5),
+      it("h3","Seleção e qualidade","Gôndolas cheias e organizadas",1), it("h4","Seleção e qualidade","Produto em destaque",.5),
+      it("h5","Precificação","Placa de preço",.5), it("h6","Precificação","Sinalização de ofertas",.5),
+      it("h7","Organização interna","Produto antigo na frente",.5), it("h8","Organização interna","Organização da câmara fria",.5),
+      it("h9","Higiene do setor","Bancas e chão limpos",.5)]}]}
+  ]
+});
+let S = JSON.parse(localStorage.getItem("chk") || "null") || padrao();
+let recup = /type=recovery/.test(location.hash || "");   // abriu pelo link de "esqueci minha senha"?
+
+// ===== 2. CÁLCULOS =====
+const $ = id => document.getElementById(id);
+const soma = a => a.reduce((t, x) => t + x, 0);
+const R = v => v.toLocaleString("pt-BR", {style:"currency", currency:"BRL"});
+const P = v => Math.round(v * 100) + "%";
+const z = n => String(n).padStart(2, "0");
+const iso = d => d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+const hoje = () => iso(new Date());
+const mesHoje = () => hoje().slice(0, 7);
+const dt = d => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const domingo = d => dt(d).getDay() == 0;
+const br = d => d.split("-").reverse().join("/");
+const nomeMes = ym => NOMES[+ym.slice(5) - 1] + " de " + ym.slice(0, 4);
+const diasDoMes = ym => Array.from({length: new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()}, (_, i) => ym + "-" + z(i + 1));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fm = v => +v ? (+v).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}) : "";
+const lerMoeda = s => +String(s || "").replace(/\./g, "").replace(",", ".") || 0;
+function mascara(el) {   // você digita só os números e o app põe a vírgula (75 vira 0,75)
+  let d = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  if (!d || d == "0") { el.value = ""; return; }
+  d = d.padStart(3, "0");
+  el.value = d.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d.slice(-2);
+}
+
+const modelo = id => S.modelos.find(m => m.id == id) || S.modelos[0];
+// Itens que valiam no mês da data: a versão mais nova que começa nesse mês ou antes.
+const itensDe = (mid, d) => { const v = modelo(mid).vers, ym = d.slice(0, 7); return (v.filter(x => x.desde <= ym).pop() || v[0]).itens; };
+const reg = (d, f) => { const r = S.dias[d + "|" + f]; return r && !r.del ? r : null; };
+const modDia = (f, r) => (r && r.mod) || f.mod;          // o registro guarda o checklist usado no dia: trocar a pessoa de setor não muda o passado
+// Item feito? O item automático ("Tudo OK") vale quando todos os outros foram marcados.
+const feito = (i, itens, ok) => i.auto ? itens.some(x => !x.auto) && itens.every(x => x.auto || ok.includes(x.id)) : ok.includes(i.id);
+// Resultado de um dia: null = sem lançamento; conta = só quando trabalhou.
+function resDia(d, f) {
+  const r = reg(d, f.id); if (!r || domingo(d)) return null;
+  const itens = itensDe(modDia(f, r), d), max = soma(itens.map(i => i.p));
+  if (r.e != "t") return {r, e: r.e, conta: false, v: 0, max: 0, falhas: [], itens};
+  const falhas = itens.filter(i => !feito(i, itens, r.ok));
+  return {r, e: "t", conta: true, v: max - soma(falhas.map(i => i.p)), max, falhas, itens};
+}
+// Resultado de um funcionário em vários dias.
+function resumo(f, dias) {
+  const o = {f, v: 0, max: 0, dias: 0, sit: {}, falhas: {}};
+  dias.forEach(d => { const x = resDia(d, f); if (!x) return;
+    if (!x.conta) { o.sit[x.e] = (o.sit[x.e] || 0) + 1; return; }
+    o.v += x.v; o.max += x.max; o.dias++;
+    x.itens.forEach(i => { if (i.auto) return; const k = modDia(f, x.r) + "|" + i.id, q = o.falhas[k] = o.falhas[k] || {n: i.n, nao: 0, tot: 0}; q.n = i.n; q.tot++; if (x.falhas.includes(i)) q.nao++; });
+  });
+  o.p = o.max ? o.v / o.max : 0;
+  return o;
+}
+const temReg = f => Object.keys(S.dias).some(k => k.endsWith("|" + f.id) && !S.dias[k].del);
+// Quem aparece no período: ativos e também quem saiu mas tem lançamento nele.
+const equipeEm = dias => S.equipe.filter(f => f.ativo !== false || dias.some(d => reg(d, f.id)));
+const equipeDia = d => S.equipe.filter(f => f.ativo !== false || reg(d, f.id));
+const pendentes = d => domingo(d) ? [] : S.equipe.filter(f => f.ativo !== false && (f.desde || "") <= d && !reg(d, f.id));
+function juntaFalhas(rs) {
+  const t = {}; rs.forEach(r => Object.entries(r.falhas).forEach(([k, q]) => { const o = t[k] = t[k] || {n: q.n, nao: 0, tot: 0}; o.nao += q.nao; o.tot += q.tot; }));
+  return Object.values(t).filter(q => q.nao).sort((a, b) => b.nao / b.tot - a.nao / a.tot || b.nao - a.nao);
+}
+function meses() {   // do primeiro lançamento até o mês atual, do mais novo para o mais antigo
+  const ks = Object.keys(S.dias).filter(k => !S.dias[k].del).map(k => k.slice(0, 7)).concat(mesHoje(), mes).sort();
+  const out = []; let y = +ks[0].slice(0, 4), m = +ks[0].slice(5); const fim = ks[ks.length - 1];
+  for (let ym = y + "-" + z(m); ym <= fim; ym = y + "-" + z(m)) { out.unshift(ym); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+const save = () => { localStorage.setItem("chk", JSON.stringify(S)); if (nuvem && usuario) agendarEnvio(); };
+const saveCfg = () => { S.cfgT = Date.now(); save(); };
+const novoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+// ===== 3. TELAS =====
+let tab = "painel", mes = mesHoje(), dia = hoje(), func = null, det = null, edF = null, edM = null, relPer = "", relF = "";
+const ir = (t, f) => { tab = t; det = null; if (f) f(); render(); scrollTo(0, 0); };
+const cor = q => cor2(Math.round(q * 100) / 100), cor2 = p => p >= .85 ? "var(--ok)" : p >= .6 ? "#d99a1c" : "var(--bad)";
+const selMes = () => `<select aria-label="Mês" onchange="mes=this.value;render()">${meses().map(m => `<option value="${m}" ${m == mes ? "selected" : ""}>${nomeMes(m)}</option>`).join("")}</select>`;
+const vFalhas = (fs, t) => `<div class="sheet"><h2>${t}</h2>${fs.length ? fs.slice(0, 6).map(q => `<div class="row"><span style="flex:1">${esc(q.n)}<small>${q.nao} de ${q.tot} ${q.tot == 1 ? "dia" : "dias"}</small><div class="bar"><i style="width:${q.nao / q.tot * 100}%;background:var(--bad)"></i></div></span><b class="neg">${P(q.nao / q.tot)}</b></div>`).join("") : `<p class="empty">Nenhuma falha neste mês.</p>`}</div>`;
+const semEquipe = () => `<div class="sheet"><h2>Comece pela equipe</h2><p class="leg">Ainda não há funcionários. Em Ajustes, importe o arquivo da equipe em "Backup" ou cadastre um por um.</p><button onclick="ir('config')">Ir para Ajustes</button></div>`;
+
+function vPainel() {
+  if (det && S.equipe.some(f => f.id == det)) return vPessoa();
+  const ds = diasDoMes(mes), rs = equipeEm(ds).map(f => resumo(f, ds)).sort((a, b) => b.p - a.p || b.v - a.v);
+  const v = soma(rs.map(r => r.v)), mx = soma(rs.map(r => r.max)), p = mx ? v / mx : 0, nd = soma(rs.map(r => r.dias));
+  const pend = ds.filter(d => d <= hoje()).map(d => [d, pendentes(d)]).filter(x => x[1].length);
+  const ano = mes.slice(0, 4), tm = NOMES.map((_, i) => { const x = diasDoMes(ano + "-" + z(i + 1)); return soma(S.equipe.map(f => resumo(f, x).v)); }), tmx = Math.max(1, ...tm);
+  return `<div class="hero"><div class="top">${selMes()}<span class="pill">Checklists: <b>${nd}</b></span></div>
+    <div class="cards"><div class="cd sal"><p>Total a pagar</p><div class="big pos">${R(v)}</div></div>
+      <div class="col"><div class="cd"><p>Máximo possível</p><b>${R(mx)}</b></div><div class="cd"><p>Não alcançado</p><b>${R(mx - v)}</b></div></div></div>
+    <div class="cd pstrip"><div class="prow" style="margin-bottom:9px"><span>Aproveitamento da equipe</span><b class="txv ${p >= .85 ? "pos" : ""}">${mx ? P(p) : "–"}</b></div><div class="pbar"><i class="${p >= .85 ? "ok" : ""}" style="width:${p * 100}%"></i></div></div></div>
+  ${!S.equipe.length ? semEquipe() : ""}
+  ${pend.length ? `<div class="alerta" role="button" tabindex="0" onclick="ir('check',()=>{dia='${pend[0][0]}';func='${pend[0][1][0].id}'})"><b>${pend.length == 1 ? "1 dia" : pend.length + " dias"} com checklist em aberto</b>${pend.slice(0, 4).map(([d, f]) => `<div>${br(d).slice(0, 5)}: ${f.length == S.equipe.filter(x => x.ativo !== false).length ? "equipe toda" : esc(f.map(x => x.n).join(", "))}</div>`).join("")}${pend.length > 4 ? `<div>e mais ${pend.length - 4}</div>` : ""}</div>` : ""}
+  ${S.equipe.length ? `<div class="sheet"><h2>Ranking do mês</h2><p class="leg">Pelo aproveitamento. Toque em um nome para ver o mês dele.</p>${rs.map((r, i) => `<div class="row rk" role="button" tabindex="0" onclick="det='${r.f.id}';render();scrollTo(0,0)"><div class="l1"><span>${r.dias ? i + 1 + "º " : ""}${esc(r.f.n)}<small>${esc(r.f.setor)} · ${r.dias} ${r.dias == 1 ? "dia" : "dias"}</small></span><b style="text-align:right">${R(r.v)}<small>${r.dias ? P(r.p) : "sem lançamento"}</small></b></div><div class="bar"><i style="width:${r.p * 100}%;background:${cor(r.p)}"></i></div></div>`).join("")}</div>
+  ${vFalhas(juntaFalhas(rs), "Itens que mais falham")}
+  <div class="sheet"><h2>Total por mês em ${ano}</h2><div class="chart">${tm.map((x, i) => `<div class="${mes == ano + "-" + z(i + 1) ? "sel" : ""}" onclick="mes='${ano}-${z(i + 1)}';render()"><i style="height:${x / tmx * 100}%;background:#2F5597"></i></div>`).join("")}</div><div class="lbl">${MES.map((m, i) => `<span class="${+mes.slice(5) == i + 1 ? "sel" : ""}">${m}</span>`).join("")}</div><div class="lbl vals" style="color:var(--mut)">${tm.map(x => `<span>${x ? Math.round(x) : "·"}</span>`).join("")}</div></div>` : ""}`;
+}
+
+function vPessoa() {
+  const f = S.equipe.find(x => x.id == det), ds = diasDoMes(mes), r = resumo(f, ds);
+  const sit = Object.entries(r.sit).map(([k, n]) => `${SIT[k]}: ${n}`).join(" · "), obs = ds.filter(d => reg(d, f.id) && reg(d, f.id).obs);
+  return `<div class="hero"><div class="top"><button class="volta" onclick="det=null;render()">‹ Equipe</button>${selMes()}</div>
+    <div class="cards"><div class="cd sal"><p>${esc(f.n)}</p><div class="big pos">${R(r.v)}</div></div><div class="col"><div class="cd"><p>Aproveitamento</p><b>${r.dias ? P(r.p) : "–"}</b></div><div class="cd"><p>Dias avaliados</p><b>${r.dias}</b></div></div></div>
+    <p style="margin-top:12px">${esc(f.setor)}${sit ? " · " + sit : ""}</p></div>
+  <div class="sheet"><h2>Dia a dia</h2><div class="cal">${["D","S","T","Q","Q","S","S"].map(x => `<span>${x}</span>`).join("")}${"<i></i>".repeat(dt(ds[0]).getDay())}${ds.map(d => {
+    const x = resDia(d, f), c = domingo(d) ? "dom" : !x ? "" : !x.conta ? "c4" : Math.round(x.v / x.max * 100) >= 85 ? "c1" : Math.round(x.v / x.max * 100) >= 60 ? "c2" : "c3";
+    return `<button class="${c}" ${domingo(d) ? "disabled" : ""} onclick="ir('check',()=>{dia='${d}';func='${f.id}'})">${+d.slice(8)}<small>${domingo(d) ? "–" : !x ? "·" : x.conta ? x.v.toFixed(2).replace(".", ",") : SIT[x.e].slice(0, 5)}</small></button>`; }).join("")}</div>
+    <p class="leg">Verde: 85% ou mais. Amarelo: de 60% a 84%. Vermelho: abaixo de 60%. Azul: não conta.</p></div>
+  ${vFalhas(juntaFalhas([r]), "O que mais falhou")}
+  ${obs.length ? `<div class="sheet"><h2>Observações</h2>${obs.map(d => `<div class="row"><span><small>${br(d)}</small>${esc(reg(d, f.id).obs)}</span></div>`).join("")}</div>` : ""}`;
+}
+
+function vCheck() {
+  const eq = equipeDia(dia); if (!eq.some(f => f.id == func)) func = eq.length ? (pendentes(dia)[0] || eq[0]).id : null;
+  const f = eq.find(x => x.id == func), dom = domingo(dia), fut = dia > hoje();
+  const cab = `<div class="hero"><div class="dnav"><button aria-label="Dia anterior" onclick="mudarDia(-1)">‹</button><input type="date" aria-label="Data" value="${dia}" onchange="if(this.value){dia=this.value;render()}"><button aria-label="Próximo dia" onclick="mudarDia(1)">›</button></div>
+    <p class="dsem">${SEM[dt(dia).getDay()]}${dia == hoje() ? ", hoje" : ""}</p>
+    ${dom ? "" : `<div class="chips">${eq.map(x => { const r = resDia(dia, x); return `<button class="${x.id == func ? "on" : ""}" onclick="func='${x.id}';render()">${esc(x.n)}<small>${!r ? "em aberto" : r.conta ? R(r.v) : SIT[r.e]}</small></button>`; }).join("")}</div>`}</div>`;
+  if (!eq.length) return cab + semEquipe();
+  if (dom) return cab + `<div class="sheet"><p class="empty">Domingo não conta no checklist.</p></div>`;
+  const x = resDia(dia, f), r = x && x.r, itens = itensDe(modDia(f, r), dia), ok = r ? r.ok : [], trab = !r || r.e == "t";
+  let g = "";
+  const prox = pendentes(dia).find(y => y.id != func);
+  return cab + `<div class="sheet"><h2>${esc(f.n)}, ${esc(f.setor)}</h2>
+    <label for="sit">Situação do dia</label><select id="sit" onchange="setSit(this.value)">${Object.entries(SIT).map(([k, n]) => `<option value="${k}" ${(r ? r.e : "t") == k ? "selected" : ""}>${n}${k == "t" ? "" : " (não conta)"}</option>`).join("")}</select>
+    ${!trab ? `<p class="leg">Este dia fica fora do cálculo: não soma valor e não diminui o aproveitamento.</p>${r.e == "feriado" ? `<button class="sec" onclick="feriadoTodos()">Marcar feriado para toda a equipe</button>` : ""}`
+    : fut ? `<p class="empty">Dia futuro: dá para marcar folga, férias ou feriado. Os itens liberam no dia.</p>`
+    : `<div class="two"><button class="sec" onclick="marcarTudo(true)">Marcar tudo</button><button class="sec" onclick="marcarTudo(false)">Nenhum item feito</button></div>
+      ${itens.map(i => { const c = feito(i, itens, ok), h = i.g != g ? `<div class="grp">${esc(g = i.g)}</div>` : ""; return h + `<button class="it ${c ? "ok" : ""}" role="checkbox" aria-checked="${c}" ${i.auto ? "disabled" : `onclick="marcar('${i.id}')"`}><span class="cx">✓</span><span class="t">${esc(i.n)}${i.auto ? "<small>Marca sozinho quando todos os outros estão feitos</small>" : ""}</span><b>${R(i.p)}</b></button>`; }).join("")}
+      <div class="totd"><span>Total do dia${x ? "" : "<br><small>em aberto</small>"}</span><b class="${x && x.v ? "pos" : ""}">${R(x ? x.v : 0)} <small style="color:var(--mut);font-weight:400;font-size:12.5px">de ${R(soma(itens.map(i => i.p)))}</small></b></div>`}
+    <label for="obs">Observação</label><textarea id="obs" maxlength="500" placeholder="Opcional" onchange="setObs(this.value)">${esc(r ? r.obs || "" : "")}</textarea>
+    ${prox ? `<button onclick="func='${prox.id}';render();scrollTo(0,0)">Próximo: ${esc(prox.n)}</button>` : ""}
+    ${r ? `<button class="x" style="width:100%;margin-top:10px" onclick="limparDia()">Apagar o lançamento deste dia</button>` : ""}</div>`;
+}
+
+// ===== 4. AÇÕES DO CHECKLIST =====
+function mudarDia(n) { const d = dt(dia); d.setDate(d.getDate() + n); dia = iso(d); render(); }
+function gravar(fid, muda) {   // cria ou altera o registro; "t" (hora) decide quem vale quando dois aparelhos mexem no mesmo dia
+  const f = S.equipe.find(x => x.id == fid), k = dia + "|" + fid, a = reg(dia, fid) || {e: "t", ok: [], mod: f.mod};
+  S.dias[k] = {...a, ...muda, t: Date.now()}; save();
+}
+function marcar(id) { const r = reg(dia, func), ok = r ? r.ok : []; gravar(func, {ok: ok.includes(id) ? ok.filter(x => x != id) : [...ok, id]}); render(); }
+function marcarTudo(s) { const f = S.equipe.find(x => x.id == func); gravar(func, {ok: s ? itensDe(modDia(f, reg(dia, func)), dia).filter(i => !i.auto).map(i => i.id) : []}); render(); }
+function setSit(e) { if (e == "t" && dia > hoje()) { if (reg(dia, func)) limpar(func); } else gravar(func, {e}); render(); }
+function setObs(o) { o = o.trim(); if (!o && !reg(dia, func)) return; if (dia > hoje() && !reg(dia, func)) { alert("Escolha primeiro a situação do dia."); return render(); } gravar(func, {obs: o}); render(); }
+function limpar(fid) { S.dias[dia + "|" + fid] = {del: 1, t: Date.now()}; save(); }
+function limparDia() { if (confirm("Apagar o lançamento de " + S.equipe.find(f => f.id == func).n + " em " + br(dia) + "?")) { limpar(func); render(); } }
+function feriadoTodos() {
+  const eq = S.equipe.filter(f => f.ativo !== false), ja = eq.filter(f => { const r = reg(dia, f.id); return r && r.e == "t"; });
+  if (ja.length && !confirm("Já há checklist marcado neste dia para " + ja.map(f => f.n).join(", ") + ". Trocar por feriado mesmo assim?")) return;
+  eq.forEach(f => gravar(f.id, {e: "feriado"})); render();
+}
+
+// ===== 5. RELATÓRIOS (Excel e PDF) =====
+const perSel = () => relPer || mes;
+const diasPer = p => p.length == 4 ? NOMES.flatMap((_, i) => diasDoMes(p + "-" + z(i + 1))) : diasDoMes(p);
+function dadosRel() {
+  const p = perSel(), ds = diasPer(p), eq = equipeEm(ds).filter(f => !relF || f.id == relF);
+  const linhas = []; ds.forEach(d => eq.forEach(f => { const x = resDia(d, f); if (x) linhas.push({d, f, x}); }));
+  return {p, ds, nome: p.length == 4 ? "Ano de " + p : nomeMes(p), rs: eq.map(f => resumo(f, ds)), linhas};
+}
+// Planilha .xlsx feita à mão (um .xlsx é um zip de arquivos XML).
+const crcTab = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcTab[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(arqs) {
+  const enc = new TextEncoder(), loc = [], cen = [], u16 = v => [v & 255, v >> 8 & 255], u32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24 & 255]; let pos = 0;
+  for (const f of arqs) {
+    const nome = enc.encode(f.n), d = enc.encode(f.d), crc = crc32(d), c = [...u32(crc), ...u32(d.length), ...u32(d.length)], nl = [...u16(nome.length), ...u16(0)];
+    const lh = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21), ...c, ...nl];
+    cen.push([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0x21), ...c, ...nl, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(pos), ...nome]);
+    loc.push(lh, nome, d); pos += lh.length + nome.length + d.length;
+  }
+  const cd = cen.flat(), fim = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(arqs.length), ...u16(arqs.length), ...u32(cd.length), ...u32(pos), ...u16(0)];
+  const partes = [...loc.map(x => x instanceof Uint8Array ? x : Uint8Array.from(x)), Uint8Array.from(cd), Uint8Array.from(fim)];
+  const out = new Uint8Array(partes.reduce((s, x) => s + x.length, 0)); let o = 0; partes.forEach(x => { out.set(x, o); o += x.length; }); return out;
+}
+const xmlSafe = s => esc(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+function folha(linhas, larguras) {                                          // célula: texto, número, ou {v, s} (s: 1 negrito, 2 dinheiro, 3 negrito+dinheiro)
+  const col = i => String.fromCharCode(65 + i);
+  const rows = linhas.map((r, i) => `<row r="${i + 1}">${r.map((c, j) => { const o = c !== null && typeof c == "object" ? c : {v: c}; if (o.v === "" || o.v == null) return ""; const ref = col(j) + (i + 1);
+    return typeof o.v == "number" ? `<c r="${ref}" s="${o.s || 0}"><v>${o.v}</v></c>` : `<c r="${ref}" s="${o.s || 0}" t="inlineStr"><is><t xml:space="preserve">${xmlSafe(o.v)}</t></is></c>`; }).join("")}</row>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData></worksheet>`;
+}
+function xlsx(abas) {   // abas: [{n: nome, l: linhas, w: larguras}]
+  const ns = "http://schemas.openxmlformats.org/", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', T = "application/vnd.openxmlformats-officedocument.spreadsheetml.", us = new Set();
+  const nm = s => { const b = (s.replace(/[\\\/?*\[\]:']/g, " ").trim() || "Aba").slice(0, 27); let n = b, i = 2; while (us.has(n.toLowerCase())) n = b + " " + i++; us.add(n.toLowerCase()); return xmlSafe(n); };
+  return zip([
+    {n: "[Content_Types].xml", d: H + `<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${T}worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`},
+    {n: "_rels/.rels", d: H + `<Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {n: "xl/workbook.xml", d: H + `<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${abas.map((a, i) => `<sheet name="${nm(a.n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`},
+    {n: "xl/_rels/workbook.xml.rels", d: H + `<Relationships xmlns="${ns}package/2006/relationships">${abas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId${abas.length + 1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {n: "xl/styles.xml", d: H + `<styleSheet xmlns="${ns}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
+    ...abas.map((a, i) => ({n: `xl/worksheets/sheet${i + 1}.xml`, d: folha(a.l, a.w)}))]);
+}
+const situ = r => Object.entries(r.sit).map(([k, n]) => SIT[k] + ": " + n).join(", ");
+function xlsxRel() {
+  const r = dadosRel(), B = v => ({v, s: 1}), c2 = v => Math.round(v * 100) / 100, M = v => ({v: c2(v), s: 2}), MB = v => ({v: c2(v), s: 3});
+  const abas = [{n: "Resumo", w: [22, 22, 14, 16, 16, 16, 34], l: [[B("Checklist da equipe")], [r.nome], [], ["Funcionário", "Setor", "Dias avaliados", "A pagar (R$)", "Máximo (R$)", "Aproveitamento", "Não contam"].map(B),
+    ...r.rs.map(x => [x.f.n, x.f.setor, x.dias, M(x.v), M(x.max), x.dias ? P(x.p) : "", situ(x)]), [B("Total"), "", soma(r.rs.map(x => x.dias)), MB(soma(r.rs.map(x => x.v))), MB(soma(r.rs.map(x => x.max)))]]},
+    {n: "Dia a dia", w: [13, 20, 20, 14, 13, 60, 40], l: [["Data", "Funcionário", "Setor", "Situação", "Valor (R$)", "Itens não feitos", "Observação"].map(B), ...r.linhas.map(({d, f, x}) => [br(d), f.n, f.setor, SIT[x.e], x.conta ? M(x.v) : "", x.falhas.filter(i => !i.auto).map(i => i.n).join("; "), x.r.obs || ""])]}];
+  // No relatório de um mês, vai também uma aba por funcionário com os X, como na planilha original.
+  if (r.p.length == 7) r.rs.forEach(({f, v}) => {
+    const mids = [...new Set(r.ds.map(d => reg(d, f.id)).filter(Boolean).map(x => modDia(f, x)))]; if (!mids.length) mids.push(f.mod);
+    mids.forEach(mid => { const its = itensDe(mid, r.ds[0]); let t = 0;
+      const corpo = r.ds.map(d => { const x = resDia(d, f); if (domingo(d)) return [br(d), "Domingo"]; if (!x || modDia(f, x.r) != mid) return [br(d), ""]; if (!x.conta) return [br(d), SIT[x.e]]; t += x.v; return [br(d), "Trabalhou", ...its.map(i => x.falhas.includes(i) ? "" : "X"), M(x.v)]; });
+      abas.push({n: f.n + (mids.length > 1 ? " " + modelo(mid).n : ""), w: [13, 13, ...its.map(() => 17), 13], l: [[B(f.n + ", " + f.setor)], ["", "", ...its.map((i, k) => k && its[k - 1].g == i.g ? "" : B(i.g))], [B("Data"), B("Situação"), ...its.map(i => B(i.n)), B("Total do dia")], ["", "Valor (R$)", ...its.map(i => M(i.p)), M(soma(its.map(i => i.p)))], ...corpo, [B("Total"), "", ...its.map(() => ""), MB(t)]]}); }); });
+  return xlsx(abas);
+}
+function baixar(dados, tipo, nome) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([dados], {type: tipo})); a.download = nome; a.click(); }
+const baixarXlsx = () => baixar(xlsxRel(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "checklist-" + perSel() + ".xlsx");
+function htmlRel() {
+  const r = dadosRel(), t = (cab, ls) => `<table><tr>${cab.map((c, i) => `<th class="${i ? "n" : ""}">${c}</th>`).join("")}</tr>${ls.map(l => `<tr>${l.map((c, i) => `<td class="${i ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</table>`, fs = juntaFalhas(r.rs), um = relF && r.rs[0];
+  return `<h1>Checklist da equipe</h1><p>${esc(r.nome)}</p>
+    ${t(["Funcionário", "Dias", "Aproveitamento", "Máximo", "A pagar"], [...r.rs.map(x => [`${esc(x.f.n)}<br><small>${esc(x.f.setor)}${situ(x) ? ". " + situ(x) : ""}</small>`, x.dias, x.dias ? P(x.p) : "–", R(x.max), R(x.v)]), ...(um ? [] : [["<b>Total</b>", soma(r.rs.map(x => x.dias)), "", R(soma(r.rs.map(x => x.max))), "<b>" + R(soma(r.rs.map(x => x.v))) + "</b>"]])])}
+    ${um ? `<div class="ass">${esc(um.f.n)}</div>` : ""}
+    ${fs.length ? `<h2>Itens que mais falharam</h2>${t(["Item", "Não feito"], fs.slice(0, 8).map(q => [esc(q.n), q.nao + " de " + q.tot + " (" + P(q.nao / q.tot) + ")"]))}` : ""}
+    ${um ? `<h2>Dia a dia</h2>${t(["Data", "Valor"], r.linhas.map(({d, x}) => [`${br(d)}, ${SIT[x.e]}${x.falhas.length ? `<br><small>Não feito: ${esc(x.falhas.filter(i => !i.auto).map(i => i.n).join("; "))}</small>` : ""}${x.r.obs ? `<br><small>Obs.: ${esc(x.r.obs)}</small>` : ""}`, x.conta ? R(x.v) : "não conta"]))}` : ""}`;
+}
+function gerarPdf() { $("rel").innerHTML = htmlRel(); window.print(); }
+function vRel() {
+  const p = perSel(), ms = meses(), anos = [...new Set(ms.map(m => m.slice(0, 4)))], r = dadosRel(), op = (v, n) => `<option value="${v}" ${v == p ? "selected" : ""}>${n}</option>`;
+  return `<div class="sheet"><h2>Relatório</h2>
+    <label>Período</label><select onchange="relPer=this.value;render()"><optgroup label="Meses">${ms.map(m => op(m, nomeMes(m))).join("")}</optgroup><optgroup label="Ano">${anos.map(a => op(a, "Ano todo de " + a)).join("")}</optgroup></select>
+    <label>Funcionário</label><select onchange="relF=this.value;render()"><option value="">Toda a equipe</option>${S.equipe.map(f => `<option value="${f.id}" ${f.id == relF ? "selected" : ""}>${esc(f.n)}</option>`).join("")}</select>
+    <button onclick="baixarXlsx()">Baixar Excel (.xlsx)</button><button class="sec" onclick="gerarPdf()">Gerar PDF</button>
+    <p class="leg">Para o PDF, o aparelho abre a impressão: escolha "Salvar como PDF". Escolhendo um funcionário, o PDF sai com o dia a dia e uma linha para assinatura.</p></div>
+  <div class="sheet"><h2>${esc(r.nome)} <span class="tot">${R(soma(r.rs.map(x => x.v)))}</span></h2>${r.rs.map(x => `<div class="row"><span>${esc(x.f.n)}<small>${x.dias} ${x.dias == 1 ? "dia" : "dias"}${x.dias ? ", " + P(x.p) : ""}${situ(x) ? ". " + situ(x) : ""}</small></span><b>${R(x.v)}</b></div>`).join("") || `<p class="empty">Nenhum funcionário no período.</p>`}</div>`;
+}
+
+// ===== 6. AJUSTES =====
+function vConfig() {
+  return `${conta()}<div class="sheet"><h2>Equipe</h2>${S.equipe.map(f => edF == f.id ? `<div class="row" style="display:block"><label>Nome</label><input value="${esc(f.n)}" onchange="setF('${f.id}','n',this.value)">
+      <label>Setor</label><input value="${esc(f.setor)}" onchange="setF('${f.id}','setor',this.value)">
+      <label>Checklist</label><select onchange="setF('${f.id}','mod',this.value)">${S.modelos.map(m => `<option value="${m.id}" ${m.id == f.mod ? "selected" : ""}>${esc(m.n)}</option>`).join("")}</select>
+      <label>Avisar dias em aberto a partir de</label><input type="date" value="${f.desde || ""}" onchange="setF('${f.id}','desde',this.value)">
+      <label class="chk"><input type="checkbox" ${f.ativo !== false ? "checked" : ""} onchange="setF('${f.id}','ativo',this.checked)"> Está na equipe (desmarque se saiu: o histórico fica)</label>
+      <div class="two"><button class="sec" onclick="edF=null;render()">Pronto</button><button class="sec perigo" onclick="delF('${f.id}')">Remover</button></div></div>`
+    : `<div class="row"><span>${esc(f.n)}${f.ativo === false ? '<i class="tag">saiu</i>' : ""}<small>${esc(f.setor)}, ${esc(modelo(f.mod).n)}</small></span><button class="x ed" onclick="edF='${f.id}';render()">Editar</button></div>`).join("") || `<p class="empty">Nenhum funcionário ainda.</p>`}
+    <button class="sec" onclick="addF()">Adicionar funcionário</button></div>
+  ${S.modelos.map(m => { const its = itensDe(m.id, mesHoje()); return `<details class="sheet" ${edM == m.id ? "open" : ""} ontoggle="if(this.open)edM='${m.id}';else if(edM=='${m.id}')edM=null"><summary>Checklist: ${esc(m.n)} <span class="tot">${R(soma(its.map(i => i.p)))}</span></summary>
+    <p class="leg">Mudanças de item ou valor valem de ${nomeMes(mesHoje()).toLowerCase()} em diante, incluindo os dias já marcados neste mês. Os meses anteriores não mudam.</p>
+    <label>Nome do checklist</label><input value="${esc(m.n)}" onchange="modelo('${m.id}').n=this.value.trim()||'Checklist';saveCfg();render()">
+    ${its.map(i => `<div class="row" style="display:block"><input aria-label="Item" value="${esc(i.n)}" onchange="setI('${m.id}','${i.id}','n',this.value)"><div class="two"><input aria-label="Grupo" value="${esc(i.g)}" onchange="setI('${m.id}','${i.id}','g',this.value)"><input aria-label="Valor em reais" inputmode="numeric" placeholder="0,00" value="${fm(i.p)}" oninput="mascara(this)" onchange="setI('${m.id}','${i.id}','p',lerMoeda(this.value))"></div>
+      <label class="chk"><input type="checkbox" ${i.auto ? "checked" : ""} onchange="setI('${m.id}','${i.id}','auto',this.checked)"> Marca sozinho quando todos os outros estão feitos</label><button class="x" style="margin-top:8px" onclick="delI('${m.id}','${i.id}')">Remover item</button></div>`).join("")}
+    <button class="sec" onclick="addI('${m.id}')">Adicionar item</button></details>`; }).join("")}
+  <div class="sheet"><h2>Novo checklist</h2><p class="leg">Para um setor com itens próprios. Começa como cópia do Reposição e você ajusta.</p><button class="sec" onclick="addM()">Criar checklist</button></div>
+  <div class="sheet"><h2>Backup</h2><p class="leg">Seus dados ficam na sua conta (nuvem) e também neste aparelho. Exporte um backup de vez em quando.</p>
+    <button onclick="exportar()">Exportar backup</button><label>Importar backup ou arquivo da equipe</label><input type="file" accept=".json,application/json" onchange="importar(event)">
+    <button class="sec perigo" onclick="zerar()">Apagar todos os dados</button></div>`;
+}
+function setF(id, k, v) { const f = S.equipe.find(x => x.id == id); if (typeof v == "string") v = v.trim(); if (k == "n" && !v) return render(); f[k] = v; saveCfg(); render(); }
+function addF() { const f = {id: novoId("f"), n: "Novo funcionário", setor: "Setor", mod: S.modelos[0].id, desde: hoje(), ativo: true}; S.equipe.push(f); edF = f.id; saveCfg(); render(); }
+function delF(id) {
+  const f = S.equipe.find(x => x.id == id);
+  if (temReg(f)) { if (confirm(f.n + " tem checklists lançados. Para não perder o histórico, ele será marcado como \"saiu\" em vez de apagado. Continuar?")) { f.ativo = false; edF = null; saveCfg(); render(); } return; }
+  if (confirm("Remover " + f.n + "?")) { S.equipe = S.equipe.filter(x => x.id != id); edF = null; saveCfg(); render(); }
+}
+// Antes de mexer nos itens, cria a versão do mês atual (se ainda não existir). Assim os meses anteriores ficam como estavam.
+function versaoAtual(mid) {
+  const v = modelo(mid).vers, u = v[v.length - 1], m = mesHoje();
+  if (u.desde >= m) return u;
+  const n = {desde: m, itens: u.itens.map(i => ({...i}))}; v.push(n); return n;
+}
+function setI(mid, iid, k, v) { if (typeof v == "string") v = v.trim(); if (k == "n" && !v) return render(); const i = versaoAtual(mid).itens.find(x => x.id == iid); i[k] = v; if (k == "auto" && !v) delete i.auto; saveCfg(); render(); }
+function addI(mid) { const its = versaoAtual(mid).itens, a = its.findIndex(i => i.auto), n = it(novoId("i"), its.length ? its[(a > 0 ? a : its.length) - 1].g : "Geral", "Novo item", 0); its.splice(a < 0 ? its.length : a, 0, n); saveCfg(); render(); }
+function delI(mid, iid) { const v = modelo(mid).vers, its = v[v.length - 1].itens; if (its.length < 2) return alert("O checklist precisa de pelo menos um item."); if (confirm("Remover o item \"" + its.find(i => i.id == iid).n + "\" a partir deste mês?")) { const n = versaoAtual(mid); n.itens = n.itens.filter(i => i.id != iid); saveCfg(); render(); } }
+function addM() { const m = {id: novoId("m"), n: "Novo checklist", vers: [{desde: "2000-01", itens: itensDe(S.modelos[0].id, mesHoje()).map(i => ({...i, id: novoId("i")}))}]}; S.modelos.push(m); edM = m.id; saveCfg(); render(); }
+const exportar = () => baixar(JSON.stringify(S), "application/json", "backup-checklist-" + hoje() + ".json");
+function valido(n) {
+  const id = x => /^[\w-]+$/.test(x), arr = Array.isArray;
+  return n && arr(n.equipe) && n.equipe.every(f => id(f.id) && id(f.mod) && typeof f.n == "string" && /^(\d{4}-\d\d-\d\d)?$/.test(f.desde || "")) && arr(n.modelos) && n.modelos.length && n.modelos.every(m => id(m.id) && arr(m.vers) && m.vers.length && m.vers.every(v => arr(v.itens) && v.itens.every(i => id(i.id) && typeof i.p == "number")))
+    && n.dias && Object.entries(n.dias).every(([k, r]) => /^\d{4}-\d\d-\d\d\|[\w-]+$/.test(k) && r && (r.del || (SIT[r.e] && arr(r.ok))));
+}
+function importar(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { let n; try { n = JSON.parse(r.result); if (n && n.equipe && !n.modelos) n = {...S, equipe: n.equipe}; if (!valido(n)) throw 0; } catch (x) { return alert("Arquivo inválido."); }   // arquivo só com a equipe: mantém checklists e dias
+    if ((S.equipe.length || Object.keys(S.dias).length) && !confirm("Importar substitui os dados atuais pelos do arquivo. Continuar?")) return render();
+    S = n; S.cfgT = Date.now(); localStorage.setItem("chk_zerar", "1"); save(); render(); alert("Importado: " + S.equipe.length + " funcionários."); };
+  r.readAsText(f);
+}
+function zerar() {
+  if (!confirm("Apagar TODOS os dados deste app?" + (nuvem && usuario ? " Isso também apaga da NUVEM e de todos os seus aparelhos." : ""))) return;
+  if (!confirm("Tem certeza? Não dá para desfazer. (Dica: exporte um backup antes.)")) return;
+  S = padrao(); localStorage.setItem("chk_zerar", "1"); det = func = edF = edM = null; saveCfg(); render();
+}
+
+// ===== 7. NUVEM (Supabase): login e sincronização =====
+// Este app tem o seu próprio projeto no Supabase, com conta, senha e banco de dados só dele (tabela "checklist").
+const configurado = !SUPABASE_URL.startsWith("COLE");
+const urlOk = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(SUPABASE_URL);
+const nuvem = configurado && urlOk && window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth: {storageKey: "chk-login"}}) : null;
+const aviso = !configurado ? "" : !urlOk ? "A SUPABASE_URL do arquivo config.js está incorreta. Ela deve ser parecida com https://abcdefghij.supabase.co (sem barra no final e sem /dashboard)." : !window.supabase ? "Não foi possível carregar a biblioteca do Supabase. Verifique a internet ou bloqueadores de anúncios." : "";
+const TAB = "checklist";
+let usuario = null, status = "", timer, versao = null, mudancas = 0;
+function agendarEnvio() { mudancas++; localStorage.setItem("chk_pend", "1"); clearTimeout(timer); timer = setTimeout(enviar, 800); }
+// Junta o que veio da nuvem com o que há aqui: em cada dia vale a alteração mais recente; equipe e checklists valem os mexidos por último.
+function mesclar(n) {
+  for (const [k, r] of Object.entries(n.dias || {})) if (!S.dias[k] || (r.t || 0) > (S.dias[k].t || 0)) S.dias[k] = r;
+  if ((n.cfgT || 0) > (S.cfgT || 0)) { S.cfgT = n.cfgT; S.equipe = n.equipe; S.modelos = n.modelos; }
+}
+function mostrar(t) { status = t; const el = $("st"); if (el) el.textContent = t; }
+const msgErro = e => /checklist|PGRST205|42P01/.test((e.message || "") + (e.code || "")) && /find|exist|PGRST205|42P01/.test((e.message || "") + (e.code || "")) ? "Falta criar a tabela no Supabase (arquivo supabase.sql)" : "Falhou: " + (e.message || e.code);
+const digitando = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+async function enviar() {
+  if (!nuvem || !usuario) return;
+  const { data: atual, error: erroLer } = await nuvem.from(TAB).select("conteudo, atualizado_em").maybeSingle();
+  if (erroLer) { mostrar(msgErro(erroLer)); console.error("Erro ao conferir a nuvem:", erroLer); return; }   // não conferiu: não grava por cima; tenta de novo depois
+  const apagando = localStorage.getItem("chk_zerar");
+  if (atual && !apagando && new Date(atual.atualizado_em).getTime() != new Date(versao).getTime()) { mesclar(atual.conteudo); localStorage.setItem("chk", JSON.stringify(S)); if (!digitando()) render(); }
+  const agora = new Date().toISOString(), n = mudancas;
+  const { error } = await nuvem.from(TAB).upsert({ user_id: usuario.id, conteudo: S, atualizado_em: agora });
+  if (error) { mostrar(msgErro(error)); console.error("Erro ao enviar:", error); }
+  else { versao = agora; localStorage.removeItem("chk_zerar"); if (n == mudancas) localStorage.removeItem("chk_pend"); mostrar("Sincronizado"); }
+}
+async function carregar(manual) {
+  if (!manual && digitando()) return;                         // não atrapalha quem está digitando
+  if (localStorage.getItem("chk_pend")) return enviar();      // ainda há alterações daqui que não subiram
+  const { data: v, error: e1 } = await nuvem.from(TAB).select("atualizado_em").maybeSingle();
+  if (e1) { mostrar(msgErro(e1)); return; }
+  if (!v) return enviar();
+  if (versao && new Date(v.atualizado_em).getTime() == new Date(versao).getTime()) { mostrar("Sincronizado"); return; }
+  const { data, error } = await nuvem.from(TAB).select("conteudo, atualizado_em").maybeSingle();
+  if (error) { mostrar(msgErro(error)); return; }
+  if (localStorage.getItem("chk_pend")) return enviar();      // você marcou algo enquanto baixava: junta em vez de trocar
+  if (!data) return enviar();
+  versao = data.atualizado_em; S = data.conteudo; localStorage.setItem("chk", JSON.stringify(S)); render(); mostrar("Sincronizado");
+}
+async function sincronizarAgora() {
+  const b = $("bsync"); if (!b || b.disabled) return;
+  b.disabled = true; b.textContent = "Sincronizando…"; b.classList.add("busy"); mostrar("Sincronizando…");
+  try { await carregar(true); } catch (e) { mostrar("Falhou: " + (e.message || e)); }
+  const ok = status == "Sincronizado", c = $("bsync");
+  if (c) { c.disabled = false; c.classList.remove("busy"); c.classList.toggle("okb", ok); c.classList.toggle("errb", !ok); c.textContent = ok ? "Sincronizado ✓" : "Falhou, tentar de novo"; }
+  setTimeout(() => { const d = $("bsync"); if (d && !d.disabled) { d.textContent = "Sincronizar agora"; d.classList.remove("okb", "errb"); } }, 2500);
+}
+const lembrarEmail = e => { try { if (e) localStorage.setItem("chk_email", e); } catch (x) {} };
+const emailLembrado = () => { try { return localStorage.getItem("chk_email") || ""; } catch (x) { return ""; } };
+// Entrou outra conta neste aparelho? Começa limpo, para os dados de uma conta não irem para a outra.
+function trocarUsuario(u) {
+  const a = localStorage.getItem("chk_uid");
+  if (a && a != u.id) { S = padrao(); versao = null; ["chk", "chk_pend", "chk_zerar"].forEach(k => localStorage.removeItem(k)); }
+  localStorage.setItem("chk_uid", u.id); usuario = u;
+}
+async function entrar() {
+  const { data, error } = await nuvem.auth.signInWithPassword({ email: $("em").value.trim(), password: $("se").value });
+  if (error) return alert("Não foi possível entrar: " + error.message);
+  lembrarEmail(data.user.email); trocarUsuario(data.user); await carregar(true); render();
+}
+async function criarConta() {
+  const { data, error } = await nuvem.auth.signUp({ email: $("em").value.trim(), password: $("se").value });
+  if (error) return alert("Não foi possível criar a conta: " + error.message);
+  if (data.session) { lembrarEmail(data.user.email); trocarUsuario(data.user); await carregar(true); render(); }
+  else alert("Conta criada. Abra o e-mail que enviamos, confirme o cadastro e depois toque em Entrar.");
+}
+async function sair() {
+  await enviar();
+  if (localStorage.getItem("chk_pend") && !confirm("Há alterações que ainda NÃO foram enviadas para a nuvem (" + status + "). Se sair agora, elas serão perdidas. Sair mesmo assim?")) return;
+  await nuvem.auth.signOut({ scope: "local" });
+  ["chk", "chk_pend", "chk_zerar", "chk_uid"].forEach(k => localStorage.removeItem(k));
+  usuario = null; versao = null; S = padrao(); render();
+}
+async function iniciar() {
+  render();
+  if (!nuvem) return;
+  nuvem.auth.onAuthStateChange(ev => { if (ev == "PASSWORD_RECOVERY") { recup = true; render(); } else if (ev == "SIGNED_OUT" && usuario) { usuario = null; render(); } });
+  const { data } = await nuvem.auth.getSession();
+  if (data.session) trocarUsuario(data.session.user);
+  render();
+  if (usuario) carregar();
+  const ver = () => { if (usuario && !document.hidden) carregar(); };
+  document.addEventListener("visibilitychange", ver); addEventListener("online", ver); addEventListener("focus", ver);
+  setInterval(ver, 15000);   // confere a nuvem a cada 15 s
+}
+const vLogin = () => `<div class="hero"><p>Checklist da equipe</p><div class="big" style="font-size:30px">Entrar</div><p>Seus dados ficam na nuvem e aparecem em qualquer aparelho.</p></div>
+  <div class="sheet"><label>E-mail</label><input id="em" type="email" autocomplete="email" value="${esc(emailLembrado())}">
+  <label>Senha (mínimo de 6 caracteres)</label><input id="se" type="password" autocomplete="current-password">
+  <button onclick="entrar()">Entrar</button><button class="sec" onclick="criarConta()">Criar conta</button>
+  <button class="x" style="width:100%;margin-top:10px;padding:11px;border:0;color:var(--blue)" onclick="esqueciSenha()">Esqueci minha senha</button></div>`;
+const vRecuperar = () => `<div class="hero"><p>Checklist da equipe</p><div class="big" style="font-size:30px">Nova senha</div><p>Escolha a nova senha da sua conta.</p></div>
+  <div class="sheet"><label>Nova senha (mínimo de 6 caracteres)</label><input id="ns" type="password" autocomplete="new-password">
+  <label>Repita a nova senha</label><input id="ns2" type="password" autocomplete="new-password"><button onclick="novaSenha()">Salvar nova senha</button></div>`;
+async function esqueciSenha() {
+  const email = ($("em").value || "").trim();
+  if (!email) return alert("Digite o seu e-mail no campo E-mail e toque de novo em \"Esqueci minha senha\".");
+  const { error } = await nuvem.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) return alert("Não foi possível enviar o e-mail: " + error.message);
+  alert("Pronto. Se esse e-mail tiver conta, enviamos um link para criar uma nova senha. Abra o e-mail neste aparelho e toque no link.");
+}
+async function novaSenha() {
+  const a = $("ns").value, b = $("ns2").value;
+  if (a.length < 6) return alert("A senha precisa ter pelo menos 6 caracteres.");
+  if (a != b) return alert("As duas senhas não são iguais.");
+  const { data, error } = await nuvem.auth.updateUser({ password: a });
+  if (error) return alert("Não foi possível trocar a senha: " + error.message);
+  recup = false; history.replaceState(null, "", location.pathname);
+  trocarUsuario(data.user); lembrarEmail(usuario.email); alert("Senha trocada."); await carregar(true); render();
+}
+const conta = () => nuvem && usuario ? `<div class="sheet"><h2>Conta</h2><div class="row"><span>${esc(usuario.email)}<small>Sincronização</small></span><b id="st" style="max-width:55%;text-align:right;font-size:13px;white-space:normal">${esc(status || "—")}</b></div><button class="sec" id="bsync" onclick="sincronizarAgora()">Sincronizar agora</button><button class="sec" onclick="sair()">Sair</button></div>` : "";
+
+// ===== 8. INÍCIO =====
+function render() {
+  if (aviso) { $("v").innerHTML = `<div class="sheet"><h2>Configuração</h2><p>${aviso}</p></div>`; return; }
+  const t = nuvem && recup ? "recuperar" : nuvem && !usuario ? "login" : tab, fora = t == "login" || t == "recuperar";
+  $("v").innerHTML = {login: vLogin, recuperar: vRecuperar, painel: vPainel, check: vCheck, rel: vRel, config: vConfig}[t]();
+  document.body.classList.toggle("app", !fora);
+  document.querySelector("nav").style.display = fora ? "none" : "flex";
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t == t));
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => ir(b.dataset.t, () => { edF = null; }));
+iniciar();
+
+// ===== 9. APP INSTALÁVEL E OFFLINE =====
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
